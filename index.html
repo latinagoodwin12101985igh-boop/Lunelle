@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#eaf2f8">
+<title>Lunelle | Cycle Calendar</title>
+<style>
+:root {
+  --bg:#f7f9fb;
+  --white:#ffffff;
+  --blue:#b9d4e9;
+  --blue-dark:#789bb9;
+  --blue-light:#e7f0f7;
+  --gray-blue:#9baebd;
+  --text:#354452;
+  --muted:#a0acb6;
+  --line:#edf1f4;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+.app{
+  max-width:480px;
+  margin:auto;
+  min-height:100vh;
+  padding:25px 20px 110px;
+}
+.top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:12px 2px 28px;
+}
+.logo{
+  font-family:Georgia,serif;
+  font-size:29px;
+  letter-spacing:2px;
+  color:#718fa9;
+}
+.subtitle{
+  font-size:10px;
+  letter-spacing:3px;
+  color:var(--muted);
+  margin-top:5px;
+}
+.top-icon{
+  border:0;
+  background:white;
+  border-radius:50%;
+  width:42px;height:42px;
+  color:var(--blue-dark);
+  font-size:22px;
+}
+.card{
+  background:white;
+  border-radius:23px;
+  padding:22px;
+  margin-bottom:17px;
+  box-shadow:0 5px 25px rgba(100,130,155,.035);
+}
+.eyebrow{
+  font-size:11px;
+  letter-spacing:2px;
+  color:var(--muted);
+  text-transform:uppercase;
+}
+.today{
+  background:linear-gradient(135deg,#e8f1f8,#f4f7fa);
+  border-radius:24px;
+  padding:25px 23px;
+  margin-bottom:19px;
+}
+.today h2{
+  font-size:19px;
+  font-weight:500;
+  margin:12px 0 7px;
+}
+.today .big{
+  font-family:Georgia,serif;
+  font-size:43px;
+  color:#779ab8;
+  margin:13px 0 5px;
+}
+.today p{font-size:13px;color:#8495a3}
+.month-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:3px 0 22px;
+}
+.month-head h3{
+  font-size:17px;
+  font-weight:500;
+}
+.arrows{display:flex;gap:9px}
+.arrows button{
+  border:0;background:var(--blue-light);
+  color:var(--blue-dark);
+  border-radius:50%;width:32px;height:32px;
+}
+.week,.calendar{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  text-align:center;
+}
+.week div{
+  font-size:11px;
+  color:var(--muted);
+  padding-bottom:15px;
+}
+.day{
+  height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  font-size:13px;
+  margin:2px 0;
+}
+.day span{
+  width:35px;height:35px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:50%;
+  position:relative;
+}
+.day.period span{background:#a9cce5;color:white}
+.day.predicted span{
+  border:1px dashed #91b7d6;
+  color:#789bb9;
+}
+.day.ovulation span{background:#dceaf4;color:#6889a6}
+.day.fertile span{
+  background:#edf3f8;color:#8099ac;
+}
+.day.selected span{
+  outline:2px solid #789bb9;
+  outline-offset:2px;
+}
+.day.today-day span{
+  font-weight:700;
+  color:#577e9e;
+}
+.legend{
+  display:flex;justify-content:center;
+  flex-wrap:wrap;gap:14px;
+  margin-top:19px;
+  font-size:10px;color:var(--muted);
+}
+.dot{
+  display:inline-block;width:8px;height:8px;
+  border-radius:50%;margin-right:5px;
+}
+.section-title{
+  display:flex;justify-content:space-between;
+  align-items:center;margin-bottom:17px;
+}
+.section-title h3{
+  font-size:16px;font-weight:500;margin:0;
+}
+.section-title button{
+  border:0;background:none;color:var(--blue-dark);
+  font-size:12px;
+}
+.info-row{
+  display:flex;justify-content:space-between;
+  align-items:center;padding:13px 0;
+  border-bottom:1px solid var(--line);
+  font-size:13px;
+}
+.info-row:last-child{border:0}
+.info-row strong{font-weight:500;color:#789ab6}
+.primary{
+  width:100%;border:0;border-radius:14px;
+  padding:14px;background:#dceaf4;
+  color:#5d7f9d;font-size:13px;
+  margin-top:10px;
+}
+.secondary{
+  border:1px solid #dce6ee;background:white;
+  color:#7896ae;border-radius:12px;
+  padding:11px 15px;font-size:12px;
+}
+.record-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;
+}
+.record-item{
+  background:#f5f8fa;border-radius:15px;
+  padding:15px;font-size:12px;color:#71899c;
+}
+.record-item select,.record-item input{
+  width:100%;border:0;background:transparent;
+  color:var(--text);margin-top:9px;outline:none;
+}
+.record-item.full{grid-column:1/-1}
+.record-item textarea{
+  width:100%;border:0;background:transparent;
+  resize:vertical;margin-top:8px;outline:none;
+}
+.history-item{
+  padding:14px 0;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;
+  font-size:13px;
+}
+.history-item small{color:var(--muted)}
+.nav{
+  position:fixed;bottom:0;left:50%;
+  transform:translateX(-50%);
+  width:100%;max-width:480px;
+  display:flex;justify-content:space-around;
+  padding:13px 8px 24px;
+  background:rgba(255,255,255,.96);
+  border-top:1px solid var(--line);
+}
+.nav button{
+  border:0;background:none;color:#a2b0bc;
+  font-size:11px;display:flex;
+  flex-direction:column;gap:5px;align-items:center;
+}
+.nav button.active{color:#7196b6}
+.nav b{font-size:20px;font-weight:400}
+.page{display:none}
+.page.active{display:block}
+.empty{
+  text-align:center;color:var(--muted);
+  font-size:12px;padding:22px 0;
+}
+@media(min-width:481px){
+  body{padding:20px 0}
+  .app{background:var(--bg)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="top">
+  <div>
+    <div class="logo">Lunelle</div>
+    <div class="subtitle">YOUR CYCLE, YOUR RHYTHM</div>
+  </div>
+  <button class="top-icon" onclick="showPage('record')">＋</button>
+</header>
+
+<main id="home" class="page active">
+
+<section class="today">
+  <div class="eyebrow">TODAY · <span id="todayDate"></span></div>
+  <h2 id="status">记录你的身体节律</h2>
+  <div class="big" id="cycleDay">--</div>
+  <p id="statusText">开始记录，了解自己的周期</p>
+</section>
+
+<section class="card">
+  <div class="month-head">
+    <h3 id="monthTitle"></h3>
+    <div class="arrows">
+      <button onclick="changeMonth(-1)">‹</button>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+  </div>
+  <div class="week">
+    <div>日</div><div>一</div><div>二</div>
+    <div>三</div><div>四</div><div>五</div><div>六</div>
+  </div>
+  <div class="calendar" id="calendar"></div>
+  <div class="legend">
+    <span><i class="dot" style="background:#a9cce5"></i>经期</span>
+    <span><i class="dot" style="background:#dceaf4"></i>排卵日</span>
+    <span><i class="dot" style="background:#edf3f8"></i>易孕期</span>
+    <span><i class="dot" style="background:white;border:1px dashed #91b7d6"></i>预测经期</span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="section-title">
+    <h3>周期信息</h3>
+    <button onclick="showPage('settings')">设置 ›</button>
+  </div>
+  <div class="info-row"><span>预计下次经期</span><strong id="nextPeriod">待记录</strong></div>
+  <div class="info-row"><span>预计排卵日</span><strong id="ovulationDate">待记录</strong></div>
+  <div class="info-row"><span>平均周期</span><strong id="cycleLength">29 天</strong></div>
+</section>
+
+<section class="card">
+  <div class="section-title">
+    <h3>今日记录</h3>
+    <button onclick="showPage('record')">去记录 ›</button>
+  </div>
+  <div id="todayRecord" class="empty">今天还没有记录</div>
+</section>
+
+</main>
+
+<section id="record" class="page">
+  <div class="card">
+    <div class="eyebrow">DAILY JOURNAL</div>
+    <h3>记录今天的状态</h3>
+    <div class="record-grid">
+      <div class="record-item full">
+        日期
+        <input type="date" id="recordDate">
+      </div>
+      <div class="record-item">
+        心情
+        <select id="mood">
+          <option value="">选择心情</option>
+          <option>平静</option><option>开心</option>
+          <option>疲惫</option><option>焦虑</option>
+          <option>低落</option><option>烦躁</option>
+        </select>
+      </div>
+      <div class="record-item">
+        经量
+        <select id="flow">
+          <option value="">选择经量</option>
+          <option>少量</option><option>中量</option>
+          <option>大量</option>
+        </select>
+      </div>
+      <div class="record-item full">
+        症状
+        <select id="symptoms">
+          <option value="">选择症状</option>
+          <option>无明显症状</option>
+          <option>腹痛</option><option>腰酸</option>
+          <option>头痛</option><option>乳房胀痛</option>
+          <option>疲劳</option><option>其他</option>
+        </select>
+      </div>
+      <div class="record-item full">
+        备注
+        <textarea id="notes" rows="3" placeholder="写下今天的身体感受……"></textarea>
+      </div>
+    </div>
+    <button class="primary" onclick="saveDaily()">保存今日记录</button>
+    <button class="secondary" style="width:100%;margin-top:12px" onclick="startPeriod()">标记经期开始</button>
+    <button class="secondary" style="width:100%;margin-top:9px" onclick="endPeriod()">标记经期结束</button>
+  </div>
+</section>
+
+<section id="history" class="page">
+  <div class="card">
+    <div class="section-title"><h3>经期历史</h3></div>
+    <div id="historyList"></div>
+  </div>
+  <div class="card">
+    <div class="section-title"><h3>数据备份</h3></div>
+    <p style="font-size:12px;color:#9aa8b3">可以导出个人记录，保存为 JSON 文件。</p>
+    <button class="primary" onclick="exportData()">导出我的数据</button>
+    <label class="primary" style="display:block;text-align:center;cursor:pointer">
+      导入备份数据
+      <input type="file" accept=".json" hidden onchange="importData(event)">
+    </label>
+  </div>
+</section>
+
+<section id="settings" class="page">
+  <div class="card">
+    <div class="eyebrow">CYCLE SETTINGS</div>
+    <h3>周期设置</h3>
+    <div class="record-grid">
+      <div class="record-item">
+        平均周期（天）
+        <input id="cycleInput" type="number" min="15" max="60" value="29">
+      </div>
+      <div class="record-item">
+        经期长度（天）
+        <input id="periodInput" type="number" min="1" max="15" value="7">
+      </div>
+    </div>
+    <button class="primary" onclick="saveSettings()">保存设置</button>
+  </div>
+  <div class="card">
+    <h3>数据管理</h3>
+    <button class="secondary" onclick="exportData()">导出数据</button>
+    <button class="secondary" onclick="clearData()">清空本地数据</button>
+  </div>
+  <div class="eyebrow" style="text-align:center;margin:25px">
+    LUNELLE · MADE WITH CARE
+    <p>Cycle predictions are estimates, not contraception.</p>
+  </div>
+</section>
+
+</div>
+
+<nav class="nav">
+  <button class="active" onclick="showPage('home',this)"><b>⌂</b>首页</button>
+  <button onclick="showPage('record',this)"><b>＋</b>记录</button>
+  <button onclick="showPage('history',this)"><b>▤</b>历史</button>
+  <button onclick="showPage('settings',this)"><b>⚙</b>设置</button>
+</nav>
+
+<script>
+const today = new Date();
+const key = "lunelle_data_v1";
+let data = JSON.parse(localStorage.getItem(key) || '{"periods":[],"daily":{},"cycle":29,"length":7}');
+let viewDate = new Date(today.getFullYear(),today.getMonth(),1);
+let selectedDate = dateKey(today);
+
+function dateKey(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function parseDate(s){
+  const [y,m,d]=s.split("-").map(Number);
+  return new Date(y,m-1,d);
+}
+function addDays(s,n){
+  const d=parseDate(s);
+  d.setDate(d.getDate()+n);
+  return dateKey(d);
+}
+function diff(a,b){
+  return Math.round((parseDate(a)-parseDate(b))/86400000);
+}
+function save(){
+  localStorage.setItem(key,JSON.stringify(data));
+}
+function latestPeriod(){
+  return [...data.periods].sort((a,b)=>b.start.localeCompare(a.start))[0];
+}
+function prediction(){
+  const p=latestPeriod();
+  if(!p)return null;
+  const next=addDays(p.start,data.cycle);
+  return {next,ovulation:addDays(next,-14)};
+}
+function periodFor(day){
+  return data.periods.find(p=>day>=p.start&&day<=p.end);
+}
+function render(){
+  document.getElementById("todayDate").textContent=
+    (today.getMonth()+1)+"月"+today.getDate()+"日";
+  const p=latestPeriod();
+  const pred=prediction();
+  if(p){
+    const day=diff(dateKey(today),p.start)+1;
+    const active=periodFor(dateKey(today));
+    document.getElementById("status").textContent=active?"正在经期":"周期记录";
+    document.getElementById("cycleDay").textContent=
+      active?"第 "+day+" 天":"第 "+Math.max(1,((diff(dateKey(today),p.start)%data.cycle)+data.cycle)%data.cycle+1)+" 天";
+    document.getElementById("statusText").textContent=
+      active?"记得照顾好自己":"根据已记录周期估算";
+    document.getElementById("nextPeriod").textContent=pred.next;
+    document.getElementById("ovulationDate").textContent=pred.ovulation;
+  }else{
+    document.getElementById("status").textContent="欢迎来到 Lunelle";
+    document.getElementById("cycleDay").textContent="♡";
+    document.getElementById("statusText").textContent="记录第一次经期，开启周期追踪";
+    document.getElementById("nextPeriod").textContent="待记录";
+    document.getElementById("ovulationDate").textContent="待记录";
+  }
+  document.getElementById("cycleLength").textContent=data.cycle+" 天";
+  renderCalendar();
+  renderHistory();
+  const r=data.daily[dateKey(today)];
+  document.getElementById("todayRecord").textContent=r?
+    [r.mood,r.flow,r.symptoms].filter(Boolean).join(" · ")||"已记录":
+    "今天还没有记录";
+}
+function renderCalendar(){
+  const y=viewDate.getFullYear(),m=viewDate.getMonth();
+  document.getElementById("monthTitle").textContent=y+"年"+(m+1)+"月";
+  const first=new Date(y,m,1).getDay();
+  const count=new Date(y,m+1,0).getDate();
+  const el=document.getElementById("calendar");
+  el.innerHTML="";
+  for(let i=0;i<first;i++)el.innerHTML+='<div></div>';
+  const pred=prediction();
+  for(let d=1;d<=count;d++){
+    const date=dateKey(new Date(y,m,d));
+    const p=periodFor(date);
+    let cls="";
+    if(p)cls="period";
+    else if(pred&&date>=pred.next&&date<addDays(pred.next,data.length))cls="predicted";
+    else if(pred&&date===pred.ovulation)cls="ovulation";
+    else if(pred&&date>=addDays(pred.ovulation,-5)&&date< pred.ovulation)cls="fertile";
+    if(date===selectedDate)cls+=" selected";
+    if(date===dateKey(today))cls+=" today-day";
+    el.innerHTML+=`<div class="day ${cls}" onclick="selectDay('${date}')"><span>${d}</span></div>`;
+  }
+}
+function selectDay(date){
+  selectedDate=date;
+  document.getElementById("recordDate").value=date;
+  renderCalendar();
+  const r=data.daily[date];
+  document.getElementById("mood").value=r?.mood||"";
+  document.getElementById("flow").value=r?.flow||"";
+  document.getElementById("symptoms").value=r?.symptoms||"";
+  document.getElementById("notes").value=r?.notes||"";
+}
+function changeMonth(n){
+  viewDate.setMonth(viewDate.getMonth()+n);
+  renderCalendar();
+}
+function startPeriod(){
+  const date=document.getElementById("recordDate").value||dateKey(today);
+  if(periodFor(date)){
+    alert("这一天已经在经期记录中");
+    return;
+  }
+  data.periods.push({start:date,end:addDays(date,data.length-1)});
+  save();render();
+  alert("经期开始日期已记录");
+}
+function endPeriod(){
+  const date=document.getElementById("recordDate").value||dateKey(today);
+  const p=data.periods.find(x=>date>=x.start&&date<=x.end);
+  if(!p){alert("没有找到覆盖这一天的经期记录");return;}
+  p.end=date;
+  save();render();
+  alert("经期结束日期已更新");
+}
+function saveDaily(){
+  const date=document.getElementById("recordDate").value||dateKey(today);
+  data.daily[date]={
+    mood:document.getElementById("mood").value,
+    flow:document.getElementById("flow").value,
+    symptoms:document.getElementById("symptoms").value,
+    notes:document.getElementById("notes").value
+  };
+  save();render();
+  alert("记录已保存");
+}
+function saveSettings(){
+  const c=Number(document.getElementById("cycleInput").value);
+  const l=Number(document.getElementById("periodInput").value);
+  if(c<15||c>60||l<1||l>15){alert("请检查周期和经期长度");return;}
+  data.cycle=c;data.length=l;
+  save();render();
+  alert("设置已保存");
+}
+function renderHistory(){
+  const el=document.getElementById("historyList");
+  const items=[...data.periods].sort((a,b)=>b.start.localeCompare(a.start));
+  el.innerHTML=items.length?items.map(p=>
+    `<div class="history-item"><span>${p.start} 至 ${p.end}</span><strong>${diff(p.end,p.start)+1}天</strong></div>`
+  ).join(""):'<div class="empty">还没有经期历史</div>';
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="Lunelle-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importData(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const imported=JSON.parse(reader.result);
+      if(!Array.isArray(imported.periods)||!imported.daily)throw Error();
+      data=imported;save();render();
+      alert("数据导入成功");
+    }catch(err){alert("文件格式不正确");}
+  };
+  reader.readAsText(file);
+}
+function clearData(){
+  if(!confirm("确定清空全部本地记录吗？此操作不可撤销。"))return;
+  localStorage.removeItem(key);
+  data={periods:[],daily:{},cycle:29,length:7};
+  save();render();
+}
+function showPage(id,button){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+  if(button)button.classList.add("active");
+  else{
+    const index={home:0,record:1,history:2,settings:3}[id];
+    document.querySelectorAll(".nav button")[index].classList.add("active");
+  }
+  if(id==="settings"){
+    document.getElementById("cycleInput").value=data.cycle;
+    document.getElementById("periodInput").value=data.length;
+  }
+  if(id==="record"&&!document.getElementById("recordDate").value)
+    selectDay(dateKey(today));
+}
+document.getElementById("recordDate").value=dateKey(today);
+render();
+</script>
+</body>
+</html>

@@ -407,46 +407,79 @@ let selectedDate = dateKey(today);
 function dateKey(d){
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
+
 function parseDate(s){
   const [y,m,d]=s.split("-").map(Number);
   return new Date(y,m-1,d);
 }
+
 function addDays(s,n){
   const d=parseDate(s);
   d.setDate(d.getDate()+n);
   return dateKey(d);
 }
+
 function diff(a,b){
   return Math.round((parseDate(a)-parseDate(b))/86400000);
 }
+
+function validDate(s){
+  return typeof s==="string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+    dateKey(parseDate(s))===s;
+}
+
 function save(){
   localStorage.setItem(key,JSON.stringify(data));
 }
+
 function latestPeriod(){
-  return [...data.periods].sort((a,b)=>b.start.localeCompare(a.start))[0];
+  return [...data.periods]
+    .filter(p=>p.start<=dateKey(today))
+    .sort((a,b)=>b.start.localeCompare(a.start))[0];
 }
+
+function effectiveEnd(p){
+  return p.end || dateKey(today);
+}
+
 function prediction(){
   const p=latestPeriod();
   if(!p)return null;
-  const next=addDays(p.start,data.cycle);
+  let next=addDays(p.start,data.cycle);
+  while(addDays(next,data.length-1)<dateKey(today) ||
+        next<=effectiveEnd(p)){
+    next=addDays(next,data.cycle);
+  }
   return {next,ovulation:addDays(next,-14)};
 }
+
 function periodFor(day){
-  return data.periods.find(p=>day>=p.start&&day<=p.end);
+  return data.periods.find(p=>
+    day>=p.start && day<=effectiveEnd(p)
+  );
 }
+
 function render(){
   document.getElementById("todayDate").textContent=
     (today.getMonth()+1)+"月"+today.getDate()+"日";
+
   const p=latestPeriod();
   const pred=prediction();
+
   if(p){
-    const day=diff(dateKey(today),p.start)+1;
     const active=periodFor(dateKey(today));
-    document.getElementById("status").textContent=active?"正在经期":"周期记录";
+    const day=diff(dateKey(today),active?active.start:p.start)+1;
+
+    document.getElementById("status").textContent=
+      active?"正在经期":"周期记录";
+
     document.getElementById("cycleDay").textContent=
-      active?"第 "+day+" 天":"第 "+Math.max(1,((diff(dateKey(today),p.start)%data.cycle)+data.cycle)%data.cycle+1)+" 天";
+      "第 "+day+" 天";
+
     document.getElementById("statusText").textContent=
-      active?"记得照顾好自己":"根据已记录周期估算";
+      active?"记得照顾好自己":"距离上次经期开始的天数";
+
     document.getElementById("nextPeriod").textContent=pred.next;
     document.getElementById("ovulationDate").textContent=pred.ovulation;
   }else{
@@ -456,139 +489,366 @@ function render(){
     document.getElementById("nextPeriod").textContent="待记录";
     document.getElementById("ovulationDate").textContent="待记录";
   }
+
   document.getElementById("cycleLength").textContent=data.cycle+" 天";
+
   renderCalendar();
   renderHistory();
+
   const r=data.daily[dateKey(today)];
+
   document.getElementById("todayRecord").textContent=r?
     [r.mood,r.flow,r.symptoms].filter(Boolean).join(" · ")||"已记录":
     "今天还没有记录";
 }
+
 function renderCalendar(){
   const y=viewDate.getFullYear(),m=viewDate.getMonth();
-  document.getElementById("monthTitle").textContent=y+"年"+(m+1)+"月";
+
+  document.getElementById("monthTitle").textContent=
+    y+"年"+(m+1)+"月";
+
   const first=new Date(y,m,1).getDay();
   const count=new Date(y,m+1,0).getDate();
   const el=document.getElementById("calendar");
+
   el.innerHTML="";
-  for(let i=0;i<first;i++)el.innerHTML+='<div></div>';
+
+  for(let i=0;i<first;i++){
+    el.innerHTML+='<div></div>';
+  }
+
   const pred=prediction();
+
   for(let d=1;d<=count;d++){
     const date=dateKey(new Date(y,m,d));
     const p=periodFor(date);
     let cls="";
+
     if(p)cls="period";
-    else if(pred&&date>=pred.next&&date<addDays(pred.next,data.length))cls="predicted";
-    else if(pred&&date===pred.ovulation)cls="ovulation";
-    else if(pred&&date>=addDays(pred.ovulation,-5)&&date< pred.ovulation)cls="fertile";
+    else if(pred&&date>=pred.next&&date<addDays(pred.next,data.length))
+      cls="predicted";
+    else if(pred&&date===pred.ovulation)
+      cls="ovulation";
+    else if(pred&&date>=addDays(pred.ovulation,-5)&&date<pred.ovulation)
+      cls="fertile";
+
     if(date===selectedDate)cls+=" selected";
     if(date===dateKey(today))cls+=" today-day";
+
     el.innerHTML+=`<div class="day ${cls}" onclick="selectDay('${date}')"><span>${d}</span></div>`;
   }
 }
+
 function selectDay(date){
+  if(!validDate(date))return;
+
   selectedDate=date;
   document.getElementById("recordDate").value=date;
-  renderCalendar();
+
   const r=data.daily[date];
+
   document.getElementById("mood").value=r?.mood||"";
   document.getElementById("flow").value=r?.flow||"";
   document.getElementById("symptoms").value=r?.symptoms||"";
   document.getElementById("notes").value=r?.notes||"";
+
+  renderCalendar();
 }
+
 function changeMonth(n){
   viewDate.setMonth(viewDate.getMonth()+n);
   renderCalendar();
 }
+
 function startPeriod(){
   const date=document.getElementById("recordDate").value||dateKey(today);
+
+  if(date>dateKey(today)){
+    alert("不能提前记录尚未发生的经期");
+    return;
+  }
+
   if(periodFor(date)){
     alert("这一天已经在经期记录中");
     return;
   }
-  data.periods.push({start:date,end:addDays(date,data.length-1)});
-  save();render();
+
+  if(data.periods.some(p=>!p.end)){
+    alert("还有一次经期尚未标记结束，请先完善上一条记录");
+    return;
+  }
+
+  if(data.periods.some(p=>p.start>date)){
+    alert("该日期之后已有经期记录，请通过历史页面补充或修改");
+    return;
+  }
+
+  data.periods.push({
+    start:date,
+    end:null
+  });
+
+  save();
+  render();
+
   alert("经期开始日期已记录");
 }
+
 function endPeriod(){
   const date=document.getElementById("recordDate").value||dateKey(today);
-  const p=data.periods.find(x=>date>=x.start&&date<=x.end);
-  if(!p){alert("没有找到覆盖这一天的经期记录");return;}
+
+  if(date>dateKey(today)){
+    alert("不能记录未来的实际结束日期");
+    return;
+  }
+
+  const p=[...data.periods]
+    .filter(x=>x.start<=date)
+    .sort((a,b)=>b.start.localeCompare(a.start))[0];
+
+  if(!p){
+    alert("请先记录经期开始日期");
+    return;
+  }
+
+  if(p.end && !confirm("将本次经期结束日期修改为 "+date+"？")){
+    return;
+  }
+
   p.end=date;
-  save();render();
+
+  save();
+  render();
+
   alert("经期结束日期已更新");
 }
+
 function saveDaily(){
   const date=document.getElementById("recordDate").value||dateKey(today);
+
   data.daily[date]={
     mood:document.getElementById("mood").value,
     flow:document.getElementById("flow").value,
     symptoms:document.getElementById("symptoms").value,
     notes:document.getElementById("notes").value
   };
-  save();render();
+
+  save();
+  render();
+
   alert("记录已保存");
 }
+
 function saveSettings(){
   const c=Number(document.getElementById("cycleInput").value);
   const l=Number(document.getElementById("periodInput").value);
-  if(c<15||c>60||l<1||l>15){alert("请检查周期和经期长度");return;}
-  data.cycle=c;data.length=l;
-  save();render();
+
+  if(!Number.isInteger(c)||!Number.isInteger(l)||
+     c<15||c>60||l<1||l>15){
+    alert("请检查周期和经期长度");
+    return;
+  }
+
+  data.cycle=c;
+  data.length=l;
+
+  save();
+  render();
+
   alert("设置已保存");
 }
+
 function renderHistory(){
   const el=document.getElementById("historyList");
-  const items=[...data.periods].sort((a,b)=>b.start.localeCompare(a.start));
-  el.innerHTML=items.length?items.map(p=>
-    `<div class="history-item"><span>${p.start} 至 ${p.end}</span><strong>${diff(p.end,p.start)+1}天</strong></div>`
+
+  const items=data.periods.map((p,index)=>({p,index}))
+    .sort((a,b)=>b.p.start.localeCompare(a.p.start));
+
+  el.innerHTML=items.length?items.map(({p,index})=>
+    `<div style="padding:15px 0;border-bottom:1px solid #edf1f4">
+      <div style="display:flex;justify-content:space-between;font-size:13px">
+        <span>${p.start} 至 ${p.end||"进行中"}</span>
+        <strong style="color:#789ab6">${diff(effectiveEnd(p),p.start)+1}天</strong>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+        <button class="secondary" onclick="editPeriod(${index})">编辑</button>
+        <button class="secondary" onclick="deletePeriod(${index})">删除</button>
+      </div>
+    </div>`
   ).join(""):'<div class="empty">还没有经期历史</div>';
+
+  el.innerHTML+=`<button class="primary" onclick="editPeriod(-1)">补录历史经期</button>`;
 }
+
+function editPeriod(index){
+  const isNew=index===-1;
+  const p=isNew?{start:dateKey(today),end:dateKey(today)}:data.periods[index];
+
+  if(!p)return;
+
+  const start=prompt("经期开始日期（YYYY-MM-DD）",p.start);
+
+  if(start===null)return;
+
+  if(!validDate(start)||start>dateKey(today)){
+    alert("开始日期不正确");
+    return;
+  }
+
+  const end=prompt("经期结束日期（YYYY-MM-DD），尚未结束可留空",p.end||"");
+
+  if(end===null)return;
+
+  if(end&&(!validDate(end)||end<start||end>dateKey(today))){
+    alert("结束日期不正确");
+    return;
+  }
+
+  const newEnd=end||dateKey(today);
+
+  const overlap=data.periods.some((x,i)=>
+    i!==index &&
+    start<=effectiveEnd(x) &&
+    newEnd>=x.start
+  );
+
+  if(overlap){
+    alert("该时间段与其他经期记录重叠");
+    return;
+  }
+
+  if(!end&&data.periods.some((x,i)=>i!==index&&!x.end)){
+    alert("只能有一次尚未结束的经期");
+    return;
+  }
+
+  const updated={start:start,end:end||null};
+
+  if(isNew)data.periods.push(updated);
+  else data.periods[index]=updated;
+
+  save();
+  render();
+
+  alert("经期记录已保存");
+}
+
+function deletePeriod(index){
+  if(!confirm("确定删除这条经期记录吗？每日心情和症状记录不会被删除。"))return;
+
+  data.periods.splice(index,1);
+
+  save();
+  render();
+}
+
 function exportData(){
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const blob=new Blob(
+    [JSON.stringify(data,null,2)],
+    {type:"application/json"}
+  );
+
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download="Lunelle-backup.json";
   a.click();
+
   URL.revokeObjectURL(a.href);
 }
+
 function importData(e){
   const file=e.target.files[0];
+
   if(!file)return;
+
   const reader=new FileReader();
+
   reader.onload=()=>{
     try{
       const imported=JSON.parse(reader.result);
-      if(!Array.isArray(imported.periods)||!imported.daily)throw Error();
-      data=imported;save();render();
+
+      if(!Array.isArray(imported.periods)||
+         !imported.daily||
+         typeof imported.daily!=="object"||
+         !Number.isInteger(imported.cycle)||
+         imported.cycle<15||imported.cycle>60||
+         !Number.isInteger(imported.length)||
+         imported.length<1||imported.length>15){
+        throw Error();
+      }
+
+      if(imported.periods.some(p=>
+        !validDate(p.start)||
+        (p.end!==null&&(!validDate(p.end)||p.end<p.start))
+      )){
+        throw Error();
+      }
+
+      if(!confirm("导入备份将替换当前记录，确定继续吗？"))return;
+
+      data=imported;
+
+      save();
+      render();
+      selectDay(selectedDate);
+
       alert("数据导入成功");
-    }catch(err){alert("文件格式不正确");}
+    }catch(err){
+      alert("文件格式不正确");
+    }finally{
+      e.target.value="";
+    }
   };
+
   reader.readAsText(file);
 }
+
 function clearData(){
   if(!confirm("确定清空全部本地记录吗？此操作不可撤销。"))return;
+
   localStorage.removeItem(key);
-  data={periods:[],daily:{},cycle:29,length:7};
-  save();render();
+
+  data={
+    periods:[],
+    daily:{},
+    cycle:29,
+    length:7
+  };
+
+  save();
+  render();
+  selectDay(dateKey(today));
 }
+
 function showPage(id,button){
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   document.getElementById(id).classList.add("active");
+
   document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
-  if(button)button.classList.add("active");
-  else{
+
+  if(button){
+    button.classList.add("active");
+  }else{
     const index={home:0,record:1,history:2,settings:3}[id];
     document.querySelectorAll(".nav button")[index].classList.add("active");
   }
+
   if(id==="settings"){
     document.getElementById("cycleInput").value=data.cycle;
     document.getElementById("periodInput").value=data.length;
   }
-  if(id==="record"&&!document.getElementById("recordDate").value)
-    selectDay(dateKey(today));
+
+  if(id==="record"){
+    selectDay(selectedDate);
+  }
 }
-document.getElementById("recordDate").value=dateKey(today);
+
+document.getElementById("recordDate").addEventListener("change",function(){
+  selectDay(this.value);
+});
+
+selectDay(dateKey(today));
 render();
 </script>
 </body>

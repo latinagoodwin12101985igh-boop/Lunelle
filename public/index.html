@@ -168,7 +168,50 @@ async function checkLoginStatus() {
   }
 }
 
+async function loadCloudData() {
+  try {
+    const auth = await fetch("/api/auth/me", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+
+    if (!auth.ok) return;
+
+    const response = await fetch("/api/sync", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+
+    if (!response.ok) throw new Error("云端读取失败");
+
+    const cloud = await response.json();
+
+    if (
+      !Array.isArray(cloud.periods) ||
+      !cloud.daily ||
+      typeof cloud.daily !== "object" ||
+      Array.isArray(cloud.daily) ||
+      !Number.isInteger(cloud.cycle) ||
+      !Number.isInteger(cloud.length)
+    ) {
+      throw new Error("云端数据格式不正确");
+    }
+
+    // 保留原来的本地数据，不直接覆盖浏览器备份
+    data = cloud;
+
+    render();
+    selectDay(selectedDate);
+
+    console.log("Lunelle 云端数据加载成功");
+  } catch (error) {
+    console.error("Lunelle 云端加载失败：", error);
+    alert("云端数据暂时无法读取，当前显示的是本地记录。");
+  }
+}
+
 checkLoginStatus();
+loadCloudData();
 
 window.addEventListener('pageshow', checkLoginStatus);
 

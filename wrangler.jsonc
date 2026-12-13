@@ -9,5 +9,9 @@
       "database_name": "lunelle-v14-test-db",
       "database_id": "aaa69aea-4129-4134-8425-8b6633220208"
     }
-  ]
-}
+  ],
+"assets": {
+  "directory": "./public",
+  "binding": "ASSETS",
+  "run_worker_first": ["/api/*", "/login", "/import", "/sync-test", "/setup"]
+}}

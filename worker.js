@@ -456,9 +456,13 @@ body:JSON.stringify({email:f.elements.email.value,password:f.elements.password.v
 
 const data=await response.json();
 
-r.textContent=response.ok?'登录成功！':(data.error||'登录失败');
-
-if(response.ok)f.elements.password.value='';
+if(response.ok){
+  f.elements.password.value='';
+  r.textContent='登录成功，正在返回 Lunelle…';
+  window.location.replace('/');
+}else{
+  r.textContent=data.error||'登录失败';
+}
 
 }catch(error){r.textContent='网络请求失败'}
 

@@ -168,4 +168,10 @@ async function checkLoginStatus() {
   }
 }
 
-checkLoginStatus();</script></body></html>
+checkLoginStatus();
+
+window.addEventListener('pageshow', checkLoginStatus);
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkLoginStatus();
+});</script></body></html>

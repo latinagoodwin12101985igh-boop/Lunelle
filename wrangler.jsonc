@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lunelle-v14-test",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lunelle-v14-test-db",
+      "database_id": "aaa69aea-4129-4134-8425-8b6633220208"
+    }
+  ]
+}

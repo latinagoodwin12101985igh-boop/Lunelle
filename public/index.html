@@ -41,7 +41,83 @@ function parseDate(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m
 function validDate(s){return typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&dateKey(parseDate(s))===s}
 function addDays(s,n){const d=parseDate(s);d.setDate(d.getDate()+n);return dateKey(d)}
 function diff(a,b){return Math.round((Date.UTC(...a.split("-").map((n,i)=>i===1?Number(n)-1:Number(n)))-Date.UTC(...b.split("-").map((n,i)=>i===1?Number(n)-1:Number(n))))/86400000)}
-function save(){try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){alert("保存失败，请检查浏览器存储空间");return false}}
+const pendingKey = "lunelle_pending_sync_v1";
+let cloudReady = false;
+let syncRunning = false;
+let syncBlocked = false;
+
+function syncMessage(message) {
+  let el = document.getElementById("syncMessage");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "syncMessage";
+    el.setAttribute("role", "status");
+    el.style.cssText =
+      "position:fixed;bottom:75px;left:50%;transform:translateX(-50%);z-index:20;background:#fff;padding:9px 15px;border:1px solid #dce6ee;border-radius:14px;color:#5d7f9d;font-size:12px;box-shadow:0 4px 15px #526b8320;max-width:90%;text-align:center";
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+}
+
+function save() {
+  if (!cloudReady || syncBlocked) {
+    alert("云端尚未准备好，暂不能修改记录，请检查同步状态。");
+    return false;
+  }
+
+  try {
+    const snapshot = JSON.stringify(data);
+    localStorage.setItem(pendingKey, snapshot);
+    localStorage.setItem(key, snapshot);
+    syncMessage("本地已保存 · 等待云端同步");
+    void uploadPending();
+    return true;
+  } catch (e) {
+    alert("本地保存失败，请检查浏览器存储空间");
+    return false;
+  }
+}
+
+async function uploadPending() {
+  if (syncRunning || !cloudReady || syncBlocked) return;
+  syncRunning = true;
+
+  try {
+    while (cloudReady && !syncBlocked) {
+      const snapshot = localStorage.getItem(pendingKey);
+      if (!snapshot) break;
+
+      syncMessage("正在同步云端…");
+
+      const response = await fetch("/api/sync", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: snapshot
+      });
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          syncBlocked = true;
+        }
+        throw new Error("HTTP " + response.status);
+      }
+
+      if (localStorage.getItem(pendingKey) === snapshot) {
+        localStorage.removeItem(pendingKey);
+      }
+    }
+
+    if (!localStorage.getItem(pendingKey)) {
+      syncMessage("✓ 已同步到云端");
+    }
+  } catch (e) {
+    syncMessage("⚠ 云端同步失败 · 本地副本已保留");
+    console.error("Lunelle sync:", e);
+  } finally {
+    syncRunning = false;
+  }
+}
 function effectiveEnd(p){return p.end||todayKey}
 function periodFor(day){return data.periods.find(p=>day>=p.start&&day<=effectiveEnd(p))}
 function latestPeriod(){return [...data.periods].filter(p=>p.start<=todayKey).sort((a,b)=>b.start.localeCompare(a.start))[0]}
@@ -141,8 +217,8 @@ function renderHistory(){const el=document.getElementById("historyList");el.repl
 function editPeriod(index){const isNew=index===-1,p=isNew?{start:todayKey,end:todayKey}:data.periods[index];if(!p)return;const start=prompt("经期开始日期（YYYY-MM-DD）",p.start);if(start===null)return;if(!validDate(start)||start>todayKey){alert("开始日期不正确");return}const end=prompt("经期结束日期（YYYY-MM-DD），尚未结束可留空",p.end||"");if(end===null)return;if(end&&(!validDate(end)||end<start||end>todayKey)){alert("结束日期不正确");return}const newEnd=end||todayKey;const overlap=data.periods.some((x,i)=>i!==index&&start<=effectiveEnd(x)&&newEnd>=x.start);if(overlap){alert("该时间段与其他经期记录重叠");return}if(!end&&data.periods.some((x,i)=>i!==index&&!x.end)){alert("只能有一次尚未结束的经期");return}if(!end&&data.periods.some((x,i)=>i!==index&&x.start>start)){alert("未结束的经期不能早于其他已记录经期");return}const updated={start,end:end||null};if(isNew)data.periods.push(updated);else data.periods[index]=updated;if(save()){render();alert("经期记录已保存")}}
 function deletePeriod(index){if(!confirm("确定删除这条经期记录吗？每日记录不会被删除。"))return;data.periods.splice(index,1);if(save())render()}
 function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download="Lunelle-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function importData(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const imported=JSON.parse(reader.result);if(!Array.isArray(imported.periods)||!imported.daily||typeof imported.daily!=="object"||Array.isArray(imported.daily)||!Number.isInteger(imported.cycle)||imported.cycle<15||imported.cycle>60||!Number.isInteger(imported.length)||imported.length<1||imported.length>15)throw Error();if(imported.periods.some(p=>!p||!validDate(p.start)||(p.end!=null&&(!validDate(p.end)||p.end<p.start))))throw Error();if(!confirm("导入备份将替换当前记录，确定继续吗？"))return;data=imported;if(save()){render();selectDay(selectedDate);alert("数据导入成功")}}catch(err){alert("文件格式不正确")}finally{e.target.value=""}};reader.readAsText(file)}
-function clearData(){if(!confirm("确定清空全部本地记录吗？此操作不可撤销。"))return;data={periods:[],daily:{},cycle:29,length:7};if(save()){selectDay(todayKey);render()}}
+function oldImportData(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const imported=JSON.parse(reader.result);if(!Array.isArray(imported.periods)||!imported.daily||typeof imported.daily!=="object"||Array.isArray(imported.daily)||!Number.isInteger(imported.cycle)||imported.cycle<15||imported.cycle>60||!Number.isInteger(imported.length)||imported.length<1||imported.length>15)throw Error();if(imported.periods.some(p=>!p||!validDate(p.start)||(p.end!=null&&(!validDate(p.end)||p.end<p.start))))throw Error();if(!confirm("导入备份将替换当前记录，确定继续吗？"))return;data=imported;if(save()){render();selectDay(selectedDate);alert("数据导入成功")}}catch(err){alert("文件格式不正确")}finally{e.target.value=""}};reader.readAsText(file)}
+function oldClearData(){if(!confirm("确定清空全部本地记录吗？此操作不可撤销。"))return;data={periods:[],daily:{},cycle:29,length:7};if(save()){selectDay(todayKey);render()}}
 function showPage(id,button){document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.getElementById(id).classList.add("active");const buttons=document.querySelectorAll(".nav button");buttons.forEach(b=>b.classList.remove("active"));if(button)button.classList.add("active");else buttons[{home:0,record:1,history:2,settings:3}[id]].classList.add("active");if(id==="settings"){document.getElementById("cycleInput").value=data.cycle;document.getElementById("periodInput").value=data.length}if(id==="record")selectDay(selectedDate)}
 document.getElementById("recordDate").addEventListener("change",function(){selectDay(this.value)});const monthSelect=document.getElementById("jumpMonth");for(let m=1;m<=12;m++){const option=document.createElement("option");option.value=m;option.textContent=m+"月";monthSelect.appendChild(option)}selectDay(todayKey);render();
 async function checkLoginStatus() {
@@ -169,13 +245,16 @@ async function checkLoginStatus() {
 }
 
 async function loadCloudData() {
+  cloudReady = false;
+  syncMessage("正在读取云端记录…");
+
   try {
     const auth = await fetch("/api/auth/me", {
       credentials: "same-origin",
       cache: "no-store"
     });
 
-    if (!auth.ok) return;
+    if (!auth.ok) throw new Error("请先登录");
 
     const response = await fetch("/api/sync", {
       credentials: "same-origin",
@@ -192,24 +271,39 @@ async function loadCloudData() {
       typeof cloud.daily !== "object" ||
       Array.isArray(cloud.daily) ||
       !Number.isInteger(cloud.cycle) ||
-      !Number.isInteger(cloud.length)
-    ) {
-      throw new Error("云端数据格式不正确");
+      cloud.cycle < 15 || cloud.cycle > 60 ||
+      !Number.isInteger(cloud.length) ||
+      cloud.length < 1 || cloud.length > 15
+    ) throw new Error("云端数据格式错误");
+
+    // 有未同步副本时，绝不自动覆盖或上传。
+    if (localStorage.getItem(pendingKey)) {
+      syncBlocked = true;
+      syncMessage("⚠ 有未同步记录 · 已暂停自动同步");
+      alert("检测到上次未完成同步的记录。已保留本地副本并暂停上传，请勿清除浏览器数据。");
+      return;
     }
 
-    // 保留原来的本地数据，不直接覆盖浏览器备份
     data = cloud;
-
+    localStorage.setItem(key, JSON.stringify(cloud));
     render();
     selectDay(selectedDate);
 
-    console.log("Lunelle 云端数据加载成功");
+    cloudReady = true;
+    syncMessage("✓ 云端记录已加载");
   } catch (error) {
-    console.error("Lunelle 云端加载失败：", error);
-    alert("云端数据暂时无法读取，当前显示的是本地记录。");
+    syncMessage("⚠ 云端读取失败 · 已禁止上传");
+    console.error(error);
   }
 }
+function importData(e) {
+  e.target.value = "";
+  alert("云端同步模式下，暂时禁止直接导入，请使用安全迁移功能。");
+}
 
+function clearData() {
+  alert("为保护云端历史记录，暂时禁止清空数据。");
+}
 checkLoginStatus();
 loadCloudData();
 

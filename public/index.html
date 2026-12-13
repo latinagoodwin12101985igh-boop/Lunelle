@@ -17,7 +17,7 @@
 .stat-line strong{color:#5e829b;font-weight:500}
 .cat-large{width:90px;height:90px;display:block;margin:8px auto}
 </style></head><body><div class="app"><header class="top"><div><div class="logo">Lunelle</div><div class="subtitle">YOUR CYCLE, YOUR RHYTHM</div></div><div style="display:flex;align-items:center;gap:10px">
-  <button class="top-icon" onclick="location.href='/login'" aria-label="登录账号" title="登录账号">♙</button>
+  <button id="accountBtn" class="top-icon" onclick="location.href='/login'" aria-label="登录账号" title="登录账号">♙</button>
   <button class="top-icon" onclick="showPage('record')" aria-label="记录">＋</button>
 </div></header>
 <main id="home" class="page active"><section class="today"><div class="eyebrow">TODAY · <span id="todayDate"></span></div><h2 id="status">记录你的身体节律</h2><div class="big" id="cycleDay">--</div><p id="statusText">开始记录，了解自己的周期</p></section><section class="card"><div class="month-head"><button class="month-jump" onclick="openJump()" aria-label="选择年份和月份"><h3 id="monthTitle"></h3><small>⌄</small></button><div class="arrows"><button onclick="changeMonth(-1)" aria-label="上个月">‹</button><button onclick="changeMonth(1)" aria-label="下个月">›</button></div></div><div class="week"><div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div></div><div class="calendar" id="calendar"></div><div class="legend"><span><i class="dot" style="background:#a9cce5"></i>经期</span><span><i class="dot" style="background:#91b7a8"></i>预测排卵日 🐱</span><span><i class="dot" style="background:#e6f1ed"></i>易孕窗口</span><span><i class="dot" style="background:white;border:1px dashed #91b7d6"></i>预测经期</span></div></section><section class="card"><div class="section-title"><h3>周期信息</h3><button onclick="showPage('settings')">设置 ›</button></div><div class="info-row"><span>预计下次经期</span><strong id="nextPeriod">待记录</strong></div><div class="info-row"><span>预计排卵日</span><strong id="ovulationDate">待记录</strong></div><div class="info-row"><span>平均周期</span><strong id="cycleLength">29 天</strong></div><div id="predictionInfo" class="prediction-info"></div></section><section class="card"><div class="section-title"><h3>今日记录</h3><button onclick="showPage('record')">去记录 ›</button></div><div id="todayRecord" class="empty">今天还没有记录</div></section></main>
@@ -145,4 +145,27 @@ function importData(e){const file=e.target.files[0];if(!file)return;const reader
 function clearData(){if(!confirm("确定清空全部本地记录吗？此操作不可撤销。"))return;data={periods:[],daily:{},cycle:29,length:7};if(save()){selectDay(todayKey);render()}}
 function showPage(id,button){document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.getElementById(id).classList.add("active");const buttons=document.querySelectorAll(".nav button");buttons.forEach(b=>b.classList.remove("active"));if(button)button.classList.add("active");else buttons[{home:0,record:1,history:2,settings:3}[id]].classList.add("active");if(id==="settings"){document.getElementById("cycleInput").value=data.cycle;document.getElementById("periodInput").value=data.length}if(id==="record")selectDay(selectedDate)}
 document.getElementById("recordDate").addEventListener("change",function(){selectDay(this.value)});const monthSelect=document.getElementById("jumpMonth");for(let m=1;m<=12;m++){const option=document.createElement("option");option.value=m;option.textContent=m+"月";monthSelect.appendChild(option)}selectDay(todayKey);render();
-</script></body></html>
+async function checkLoginStatus() {
+  const btn = document.getElementById("accountBtn");
+  if (!btn) return;
+
+  try {
+    const response = await fetch("/api/auth/me", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+
+    if (response.ok) {
+      btn.textContent = "✓";
+      btn.title = "已登录";
+      btn.setAttribute("aria-label", "已登录");
+    } else {
+      btn.textContent = "♙";
+      btn.title = "登录账号";
+    }
+  } catch (error) {
+    btn.textContent = "♙";
+  }
+}
+
+checkLoginStatus();</script></body></html>
